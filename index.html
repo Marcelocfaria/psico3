@@ -1,0 +1,273 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Treino NEO PI</title>
+<meta name="claude:search" content="Aplicativo de treino com 240 afirmações de um inventário de personalidade. Mostra uma questão aleatória, você marca de discordo fortemente a concordo fortemente, e a página compara com as respostas comuns. As questões erradas voltam até você acertar todas. Parecido com flashcards ou simulado.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: coluna única de 640px; o enunciado é o foco e a escala 1 a 7 fica logo abaixo, como uma régua de medição. */
+:root {
+  --bg: #EEF1F5;
+  --surface: #FFFFFF;
+  --ink: #141B26;
+  --muted: #5A6678;
+  --line: #D5DBE4;
+  --accent: #3446C9;
+  --accent-ink: #FFFFFF;
+  --ok: #17713F;
+  --ok-bg: #E3F4EA;
+  --bad: #B4380C;
+  --bad-bg: #FDEBE3;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F141C; --surface: #18202B; --ink: #E8ECF2; --muted: #9AA7B8; --line: #2B3647;
+    --accent: #8C9BFF; --accent-ink: #0F141C; --ok: #5FD08F; --ok-bg: #12301F; --bad: #FF9466; --bad-bg: #3A1D10;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F141C; --surface: #18202B; --ink: #E8ECF2; --muted: #9AA7B8; --line: #2B3647;
+  --accent: #8C9BFF; --accent-ink: #0F141C; --ok: #5FD08F; --ok-bg: #12301F; --bad: #FF9466; --bad-bg: #3A1D10;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+.wrap {
+  max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+h1 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; font-size: 0.875rem; font-weight: 500; }
+.chip:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.chip:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat b { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.75rem; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s ease; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.meta .qid { font-family: var(--font-display); font-weight: 700; color: var(--accent); }
+.meta .inv { border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; padding: 1px 8px; }
+.meta .again { border: 1px solid var(--bad); color: var(--bad); border-radius: 999px; padding: 1px 8px; }
+.stmt { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.3; font-weight: 600; margin: 0; text-wrap: balance; }
+
+.ends { display: flex; justify-content: space-between; gap: 12px; font-size: 0.75rem; color: var(--muted); }
+.scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 68px; padding: 6px 2px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); }
+.opt .n { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.opt .tag { font-size: 0.625rem; letter-spacing: 0.02em; min-height: 12px; line-height: 12px; }
+button.opt:hover:not(:disabled) { border-color: var(--accent); background: var(--surface); }
+.opt:disabled { cursor: default; }
+.opt.exp { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+.opt.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.opt.hit { border-color: var(--ok); background: var(--ok); color: var(--bg); }
+.opt.dim { opacity: 0.5; }
+
+.fb { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 10px; }
+.fb.ok { background: var(--ok-bg); color: var(--ok); }
+.fb.no { background: var(--bad-bg); color: var(--bad); }
+.fb strong { font-family: var(--font-display); font-size: 1.125rem; }
+.fb p { margin: 0; color: var(--ink); font-size: 0.9375rem; }
+.go { align-self: flex-start; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-weight: 600; padding: 10px 20px; }
+.go:hover { filter: brightness(1.08); }
+
+.done h2 { font-family: var(--font-display); margin: 0; font-size: 1.5rem; }
+.done p { margin: 0; color: var(--muted); }
+.missed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.missed li { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 2px; font-size: 0.9375rem; }
+.missed .sub { color: var(--muted); font-size: 0.8125rem; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.hint { margin: 0; font-size: 0.8125rem; color: var(--muted); }
+@media (max-width: 420px) { .stmt { font-size: 1.3125rem; } .card { padding: 16px; } .scale { gap: 4px; } }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+</style>
+
+<main class="wrap">
+  <header class="top">
+    <h1>Treino NEO PI</h1>
+    <div class="actions">
+      <button class="chip" id="btn-errors" type="button">Só as que erro <span id="weak-n"></span></button>
+      <button class="chip" id="btn-reset" type="button">Recomeçar tudo</button>
+    </div>
+  </header>
+  <section class="stats" aria-live="polite">
+    <div class="stat"><b id="s-done">0</b><span>Dominadas</span></div>
+    <div class="stat"><b id="s-first">0</b><span>Acertos de primeira</span></div>
+    <div class="stat"><b id="s-miss">0</b><span>Erros</span></div>
+  </section>
+  <div class="bar" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100"><i id="bar"></i></div>
+  <section id="stage"></section>
+  <p class="hint">Teclado: 1 a 5 para marcar (1 = DF, 5 = CF), Enter para continuar. Uma questão errada volta depois de poucas questões e só sai da fila quando você acerta.</p>
+</main>
+
+<script>
+const Q = [{"id": 1, "label": "Q1", "sec": "", "text": "Sou uma pessoa despreocupada", "inv": true, "ans": ["CF", "C"]}, {"id": 2, "label": "Q31", "sec": "", "text": "Assusto-me facilmente", "inv": false, "ans": ["DF", "D"]}, {"id": 3, "label": "Q61", "sec": "", "text": "Raramente me sinto amedrontado (a) ou ansioso (a)", "inv": true, "ans": ["CF", "C"]}, {"id": 4, "label": "Q91", "sec": "", "text": "Frequentemente, sinto-me tenso (a) e agitado (a)", "inv": false, "ans": ["DF", "D"]}, {"id": 5, "label": "Q121", "sec": "", "text": "Fico apreensivo (a) com o futuro", "inv": false, "ans": ["DF", "D"]}, {"id": 6, "label": "Q151", "sec": "", "text": "Frequentemente me preocupo com as coisas que podem dar errado", "inv": false, "ans": ["DF", "D"]}, {"id": 7, "label": "Q181", "sec": "", "text": "Tenho menos temores que a maioria das pessoas", "inv": true, "ans": ["CF", "C"]}, {"id": 8, "label": "Q211", "sec": "", "text": "Às vezes, tenho pensamentos aterrorizantes", "inv": false, "ans": ["DF", "D"]}, {"id": 9, "label": "Q11", "sec": "", "text": "Raramente me sinto só ou triste", "inv": true, "ans": ["CF", "C"]}, {"id": 10, "label": "Q41", "sec": "", "text": "Às vezes, sinto que eu não valho nada", "inv": false, "ans": ["DF", "D"]}, {"id": 11, "label": "Q71", "sec": "", "text": "Raramente estou triste ou deprimido (a)", "inv": true, "ans": ["CF", "C"]}, {"id": 12, "label": "Q101", "sec": "", "text": "Já senti, algumas vezes, uma sensação profunda de culpa ou de ter pecado", "inv": false, "ans": ["DF", "D"]}, {"id": 13, "label": "Q131", "sec": "", "text": "Tenho tendência a me culpar se alguma coisa dá errado", "inv": false, "ans": ["DF", "D"]}, {"id": 14, "label": "Q161", "sec": "", "text": "Tenho uma opinião pouco favorável de mim mesmo (a)", "inv": false, "ans": ["DF", "D"]}, {"id": 15, "label": "Q191", "sec": "", "text": "Às vezes, as coisas parecem-me bastante tristes e sem esperança", "inv": false, "ans": ["DF", "D"]}, {"id": 16, "label": "Q221", "sec": "", "text": "Muitas vezes, quando as coisas dão errado, fico desanimado (a) e tenho vontade de desistir", "inv": false, "ans": ["DF", "D"]}, {"id": 17, "label": "Q16", "sec": "", "text": "Ao lidar com outras pessoas, sempre tenho medo de fazer alguma coisa errada", "inv": false, "ans": ["DF", "D"]}, {"id": 18, "label": "Q46", "sec": "", "text": "Raramente me sinto constrangido (a) quando estou rodeado (a) de pessoas", "inv": true, "ans": ["CF", "C"]}, {"id": 19, "label": "Q76", "sec": "", "text": "Algumas vezes me senti tão envergonhado (a) que simplesmente queria sumir", "inv": false, "ans": ["DF", "D"]}, {"id": 20, "label": "Q106", "sec": "", "text": "Não fico desconcertado (a) se as pessoas me ridicularizam ou me provocam", "inv": true, "ans": ["CF", "C"]}, {"id": 21, "label": "Q136", "sec": "", "text": "Sinto-me, muitas vezes inferior as outras pessoas", "inv": false, "ans": ["DF", "D"]}, {"id": 22, "label": "Q166", "sec": "", "text": "Sinto-me a vontade na presença do meu chefe ou de outras autoridades", "inv": true, "ans": ["CF", "C"]}, {"id": 23, "label": "Q196", "sec": "", "text": "Caso eu tenha dito ou feito algo errado a alguém, custa-me muito encará-lo outra vez", "inv": false, "ans": ["DF", "D"]}, {"id": 24, "label": "Q226", "sec": "", "text": "Quando as pessoas que eu conheço fazem uma bobagem, fico constrangido (a) por elas", "inv": false, "ans": ["DF", "D"]}, {"id": 25, "label": "Q21", "sec": "", "text": "Raramente me excedo em qualquer coisa", "inv": true, "ans": ["CF", "C"]}, {"id": 26, "label": "Q51", "sec": "", "text": "Tenho dificuldades em resistir aos meus desejos", "inv": false, "ans": ["DF", "D"]}, {"id": 27, "label": "Q81", "sec": "", "text": "Eu não tenho dificuldade de resistir às tentações", "inv": true, "ans": ["CF", "C"]}, {"id": 28, "label": "Q111", "sec": "", "text": "Tenho tendência a me esbaldar, a agir em excesso, quando estou diante de coisas ou situações que gosto muito", "inv": false, "ans": ["DF", "D"]}, {"id": 29, "label": "Q141", "sec": "", "text": "Tenho facilidade em resistir a meus impulsos", "inv": true, "ans": ["CF", "C"]}, {"id": 30, "label": "Q171", "sec": "", "text": "Às vezes, como até me sentir mal", "inv": false, "ans": ["DF", "D"]}, {"id": 31, "label": "Q201", "sec": "", "text": "Às vezes, faço coisas de modo tão impulsivo que, mais tarde, me arrependo", "inv": false, "ans": ["DF", "D"]}, {"id": 32, "label": "Q231", "sec": "", "text": "Consigo sempre manter os meus sentimentos sob controle", "inv": true, "ans": ["CF", "C"]}, {"id": 33, "label": "Q6", "sec": "", "text": "Muitas vezes, fico irritado (a) com a maneira como as pessoas me tratam", "inv": false, "ans": ["D"]}, {"id": 34, "label": "Q36", "sec": "", "text": "Sou uma pessoa tranquila", "inv": true, "ans": ["C"]}, {"id": 35, "label": "Q66", "sec": "", "text": "Eu sou conhecido (a) como uma pessoa esquentada", "inv": false, "ans": ["D"]}, {"id": 36, "label": "Q96", "sec": "", "text": "Não sou considerado (a) uma pessoa melindrosa e temperamental", "inv": true, "ans": ["C"]}, {"id": 37, "label": "Q126", "sec": "", "text": "Frequentemente, sinto antipatia pelas pessoas com as quais tenho que conviver", "inv": false, "ans": ["D"]}, {"id": 38, "label": "Q156", "sec": "", "text": "É preciso muito para me irritar", "inv": true, "ans": ["C"]}, {"id": 39, "label": "Q186", "sec": "", "text": "Algumas vezes senti ressentimento e amargura", "inv": false, "ans": ["D"]}, {"id": 40, "label": "Q216", "sec": "", "text": "Mesmo os pequenos contratempos podem ser frustrantes para mim", "inv": false, "ans": ["D"]}, {"id": 41, "label": "Q26", "sec": "", "text": "Sinto-me, muitas vezes, desamparado (a) desejando que alguém resolva meus problemas", "inv": false, "ans": ["D", "DF"]}, {"id": 42, "label": "Q56", "sec": "", "text": "Sinto que sou capaz de resolver a maioria dos problemas", "inv": true, "ans": ["C", "CF"]}, {"id": 43, "label": "Q86", "sec": "", "text": "Quando estou sob uma grande tensão, algumas vezes sinto que não vou resistir", "inv": false, "ans": ["D", "DF"]}, {"id": 44, "label": "Q116", "sec": "", "text": "Em casos de emergência, mantenho a cabeça fria", "inv": true, "ans": ["C", "CF"]}, {"id": 45, "label": "Q146", "sec": "", "text": "Frequentemente, tenho dificuldade em tomar decisões", "inv": false, "ans": ["D", "DF"]}, {"id": 46, "label": "Q176", "sec": "", "text": "Consigo me controlar muito bem numa situação de crise", "inv": true, "ans": ["C", "CF"]}, {"id": 47, "label": "Q206", "sec": "", "text": "Mesmo quando tudo parece estar dando errado, ainda consigo tomar boas decisões", "inv": true, "ans": ["C", "CF"]}, {"id": 48, "label": "Q236", "sec": "", "text": "Sou bastante estável do ponto de vista emocional", "inv": true, "ans": ["C", "CF"]}, {"id": 49, "label": "Q2", "sec": "", "text": "Gosto realmente da maioria das pessoas que encontro", "inv": false, "ans": ["C", "CF"]}, {"id": 50, "label": "Q32", "sec": "", "text": "Eu não gosto muito de ficar conversando com as pessoas", "inv": true, "ans": ["D", "DF"]}, {"id": 51, "label": "Q62", "sec": "", "text": "Sou uma pessoa amigável e simpática", "inv": false, "ans": ["C", "CF"]}, {"id": 52, "label": "Q92", "sec": "", "text": "Muitas pessoas me veem como alguém um pouco frio e distante", "inv": true, "ans": ["D", "DF"]}, {"id": 53, "label": "Q122", "sec": "", "text": "Gosto muito de falar com as outras pessoas", "inv": false, "ans": ["C", "CF"]}, {"id": 54, "label": "Q152", "sec": "", "text": "É fácil para mim sorrir e ser simpático (a) com pessoas desconhecidas", "inv": false, "ans": ["C", "CF"]}, {"id": 55, "label": "Q182", "sec": "", "text": "Tenho fortes ligações afetivas com meus amigos", "inv": false, "ans": ["C", "CF"]}, {"id": 56, "label": "Q212", "sec": "", "text": "Crio facilmente vínculos sociais com as pessoas com quem trabalho", "inv": false, "ans": ["C", "CF"]}, {"id": 57, "label": "Q12", "sec": "", "text": "Sou dominador (a), firme e assertivo (a)", "inv": false, "ans": ["C", "CF"]}, {"id": 58, "label": "Q42", "sec": "", "text": "Às vezes, eu deveria mostrar maior firmeza em minhas ações", "inv": true, "ans": ["D", "DF"]}, {"id": 59, "label": "Q72", "sec": "", "text": "Já fui muitas vezes líder de grupos a que pertenci", "inv": false, "ans": ["C", "CF"]}, {"id": 60, "label": "Q102", "sec": "", "text": "Geralmente, nas reuniões, deixo os outros falarem", "inv": true, "ans": ["D", "DF"]}, {"id": 61, "label": "Q132", "sec": "", "text": "Muitas vezes, outras pessoas pedem para eu ajudá-las a tomar decisões", "inv": false, "ans": ["C", "CF"]}, {"id": 62, "label": "Q162", "sec": "", "text": "Prefiro tratar da minha vida a ser um (a) líder para outras pessoas", "inv": true, "ans": ["D", "DF"]}, {"id": 63, "label": "Q192", "sec": "", "text": "Nas conversas, tendo a falar mais do que os outros", "inv": false, "ans": ["C", "CF"]}, {"id": 64, "label": "Q222", "sec": "", "text": "Não considero fácil dirigir (comandar) uma situação", "inv": true, "ans": ["D", "DF"]}, {"id": 65, "label": "Q17", "sec": "", "text": "Gosto de realizar as coisas com calma", "inv": true, "ans": ["D", "DF"]}, {"id": 66, "label": "Q47", "sec": "", "text": "Quando faço alguma coisa, eu faço com todo entusiasmo", "inv": false, "ans": ["C", "CF"]}, {"id": 67, "label": "Q77", "sec": "", "text": "Trabalho devagar, mas persistentemente (de forma regular)", "inv": true, "ans": ["D", "DF"]}, {"id": 68, "label": "Q107", "sec": "", "text": "Frequentemente, sinto-me explodindo de energia", "inv": false, "ans": ["C", "CF"]}, {"id": 69, "label": "Q137", "sec": "", "text": "Não sou tão ativo (a) e animado (a) como as outras pessoas", "inv": true, "ans": ["D", "DF"]}, {"id": 70, "label": "Q167", "sec": "", "text": "As pessoas acham que estou sempre com pressa", "inv": false, "ans": ["C", "CF"]}, {"id": 71, "label": "Q197", "sec": "", "text": "Minha vida é agitada", "inv": false, "ans": ["C", "CF"]}, {"id": 72, "label": "Q227", "sec": "", "text": "Sou uma pessoa muito ativa", "inv": false, "ans": ["C", "CF"]}, {"id": 73, "label": "Q22", "sec": "", "text": "Sinto, muitas vezes, forte necessidade de me divertir", "inv": false, "ans": ["C", "CF"]}, {"id": 74, "label": "Q52", "sec": "", "text": "Não gostaria de passar as férias em um lugar muito frequentado e agitado", "inv": true, "ans": ["D", "DF"]}, {"id": 75, "label": "Q82", "sec": "", "text": "Já fiz algumas coisas só por puro entusiasmo", "inv": false, "ans": ["C", "CF"]}, {"id": 76, "label": "Q112", "sec": "", "text": "Procuro evitar filmes com cenas muito chocantes ou assustadoras", "inv": true, "ans": ["D", "DF"]}, {"id": 77, "label": "Q142", "sec": "", "text": "Gosto de estar em lugares animados", "inv": false, "ans": ["C", "CF"]}, {"id": 78, "label": "Q172", "sec": "", "text": "Adoraria sentir as emoções de pular de paraquedas", "inv": false, "ans": ["C", "CF"]}, {"id": 79, "label": "Q202", "sec": "", "text": "Sinto-me atraído (a) por cores alegres e os estilos exuberantes", "inv": false, "ans": ["C", "CF"]}, {"id": 80, "label": "Q232", "sec": "", "text": "Gosto de fazer parte da multidão em acontecimentos esportivos", "inv": false, "ans": ["C", "CF"]}, {"id": 81, "label": "Q27", "sec": "", "text": "Para dizer a verdade, nunca pulei de alegria", "inv": true, "ans": ["D", "DF"]}, {"id": 82, "label": "Q57", "sec": "", "text": "Já experimentei, algumas vezes, sensações de grande alegria ou êxtase (arrebatamento)", "inv": false, "ans": ["C", "CF"]}, {"id": 83, "label": "Q87", "sec": "", "text": "Não sou um (a) grande otimista", "inv": true, "ans": ["D", "DF"]}, {"id": 84, "label": "Q117", "sec": "", "text": "Às vezes, sinto que vou explodir de alegria", "inv": false, "ans": ["C", "CF"]}, {"id": 85, "label": "Q147", "sec": "", "text": "Não me considero uma pessoa alegre", "inv": true, "ans": ["D", "DF"]}, {"id": 86, "label": "Q177", "sec": "", "text": "Sou uma pessoa alegre e bem disposta", "inv": false, "ans": ["C", "CF"]}, {"id": 87, "label": "Q207", "sec": "", "text": "É raro eu utilizar palavras como \"fantástico \"ou \"sensacional \"para descrever minhas experiências", "inv": true, "ans": ["D", "DF"]}, {"id": 88, "label": "Q237", "sec": "", "text": "Sou propenso (a) a rir facilmente", "inv": false, "ans": ["C", "CF"]}, {"id": 89, "label": "Q7", "sec": "", "text": "Não gosto de multidões e por isso as evito", "inv": true, "ans": ["D", "DF"]}, {"id": 90, "label": "Q37", "sec": "", "text": "Gosto de ter muita gente à minha volta", "inv": false, "ans": ["C", "CF"]}, {"id": 91, "label": "Q67", "sec": "", "text": "Normalmente, prefiro fazer as coisas sozinho (a)", "inv": true, "ans": ["D", "DF"]}, {"id": 92, "label": "Q97", "sec": "", "text": "Sinto muita necessidade de estar com outras pessoas quando fico sozinho (a) durante muito tempo", "inv": false, "ans": ["C", "CF"]}, {"id": 93, "label": "Q127", "sec": "", "text": "Prefiro trabalhos que possa fazer sozinho (a), sem ser incomodado (a) por outras pessoas", "inv": true, "ans": ["D", "DF"]}, {"id": 94, "label": "Q157", "sec": "", "text": "Prefiro passar as férias numa praia cheia a um chalé isolado nas montanhas", "inv": false, "ans": ["C", "CF"]}, {"id": 95, "label": "Q187", "sec": "", "text": "Geralmente eu fico entediado (a) em encontros sociais", "inv": true, "ans": ["D", "DF"]}, {"id": 96, "label": "Q217", "sec": "", "text": "Gosto de festas com muita gente", "inv": false, "ans": ["C", "CF"]}, {"id": 97, "label": "Q18", "sec": "", "text": "Sou bastante agarrado (a) às minhas próprias maneiras de agir", "inv": true, "ans": ["D", "DF"]}, {"id": 98, "label": "Q48", "sec": "", "text": "Acho interessante aprender e cultivar novos hobbies (passatempos)", "inv": false, "ans": ["C", "CF"]}, {"id": 99, "label": "Q78", "sec": "", "text": "Quando encontro a maneira correta de fazer uma coisa me agarro a ela", "inv": true, "ans": ["D", "DF"]}, {"id": 100, "label": "Q108", "sec": "", "text": "Frequentemente, experimento comidas novas e desconhecidas", "inv": false, "ans": ["C", "CF"]}, {"id": 101, "label": "Q138", "sec": "", "text": "Prefiro ficar em ambientes conhecidos", "inv": true, "ans": ["D", "DF"]}, {"id": 102, "label": "Q168", "sec": "", "text": "Por vezes, mudo coisas em minha casa só para experimentar a diferença", "inv": false, "ans": ["C", "CF"]}, {"id": 103, "label": "Q198", "sec": "", "text": "Quando estou em férias, prefiro voltar a um lugar já conhecido", "inv": true, "ans": ["D", "DF"]}, {"id": 104, "label": "Q228", "sec": "", "text": "Sigo sempre o mesmo caminho quando vou a qualquer lugar", "inv": true, "ans": ["D", "DF"]}, {"id": 105, "label": "Q8", "sec": "", "text": "Assuntos de estética e de arte não são muito importantes para mim", "inv": true, "ans": ["D", "DF"]}, {"id": 106, "label": "Q38", "sec": "", "text": "Em algumas ocasiões, quando ouço música, não presto atenção em mais nada", "inv": false, "ans": ["C", "CF"]}, {"id": 107, "label": "Q68", "sec": "", "text": "Assistir balé ou dança moderna me deixa entediado (a)", "inv": true, "ans": ["D", "DF"]}, {"id": 108, "label": "Q98", "sec": "", "text": "Fico admirado (a) com a variedade de padrões que encontro na arte e na natureza", "inv": false, "ans": ["C", "CF"]}, {"id": 109, "label": "Q128", "sec": "", "text": "A poesia pouco ou nada me sensibiliza", "inv": true, "ans": ["D", "DF"]}, {"id": 110, "label": "Q158", "sec": "", "text": "Fico extasiado com certos tipos de música", "inv": false, "ans": ["C", "CF"]}, {"id": 111, "label": "Q188", "sec": "", "text": "Às vezes, ao ler poesia ou ao olhar para uma obra de arte, sinto um arrepio, uma onda de emoção", "inv": false, "ans": ["C", "CF"]}, {"id": 112, "label": "Q218", "sec": "", "text": "Gosto mais de ler poesia do que histórias estruturadas (romance e contos)", "inv": false, "ans": ["C", "CF"]}, {"id": 113, "label": "Q3", "sec": "", "text": "Tenho uma imaginação muito fértil", "inv": false, "ans": ["C", "CF"]}, {"id": 114, "label": "Q33", "sec": "", "text": "Tento sempre organizar os meus pensamentos de forma realista, não dando asas a imaginação", "inv": true, "ans": ["D", "DF"]}, {"id": 115, "label": "Q63", "sec": "", "text": "Tenho uma grande capacidade de fantasiar", "inv": false, "ans": ["C", "CF"]}, {"id": 116, "label": "Q93", "sec": "", "text": "Não gosto de perder tempo sonhando acordado (a)", "inv": true, "ans": ["D", "DF"]}, {"id": 117, "label": "Q123", "sec": "", "text": "Gosto de me concentrar numa fantasia e explorar todas as suas possibilidades, deixando-a crescer e se desenvolver", "inv": false, "ans": ["C", "CF"]}, {"id": 118, "label": "Q153", "sec": "", "text": "Quando percebo que estou sendo levado (a) pela minha própria imaginação, procuro me concentrar ocupando-me com algum trabalho ou atividade", "inv": true, "ans": ["D", "DF"]}, {"id": 119, "label": "Q183", "sec": "", "text": "Quando criança, raramente me divertia com jogos de faz de conta", "inv": true, "ans": ["D", "DF"]}, {"id": 120, "label": "Q213", "sec": "", "text": "Tenho dificuldade em soltar a minha imaginação (devanear)", "inv": true, "ans": ["D", "DF"]}, {"id": 121, "label": "Q23", "sec": "", "text": "Muitas vezes, sinto prazer em brincar com teorias e ideias abstratas", "inv": false, "ans": ["C", "CF"]}, {"id": 122, "label": "Q53", "sec": "", "text": "Acho as discussões filosóficas enfadonhas (chatas)", "inv": true, "ans": ["D", "DF"]}, {"id": 123, "label": "Q83", "sec": "", "text": "Gosto de resolver problemas e quebra-cabeças", "inv": false, "ans": ["C", "CF"]}, {"id": 124, "label": "Q113", "sec": "", "text": "Às vezes, perco o interesse quando as pessoas começam a falar sobre os assuntos muito teóricos e abstratos", "inv": true, "ans": ["D", "DF"]}, {"id": 125, "label": "Q143", "sec": "", "text": "Gosto de resolver problemas complicados do tipo quebra-cabeça", "inv": false, "ans": ["C", "CF"]}, {"id": 126, "label": "Q173", "sec": "", "text": "Tenho pouco interesse em especular sobre a natureza do universo ou da condição humana", "inv": true, "ans": ["D", "DF"]}, {"id": 127, "label": "Q203", "sec": "", "text": "Tenho muita curiosidade intelectual", "inv": false, "ans": ["C", "CF"]}, {"id": 128, "label": "Q233", "sec": "", "text": "Tenho uma grande variedade de interesses intelectuais", "inv": false, "ans": ["C", "CF"]}, {"id": 129, "label": "Q13", "sec": "", "text": "Sem emoções fortes a vida não teria muito graça para mim", "inv": false, "ans": ["C", "CF"]}, {"id": 130, "label": "Q43", "sec": "", "text": "Raramente experimento fortes emoções", "inv": true, "ans": ["D", "DF"]}, {"id": 131, "label": "Q73", "sec": "", "text": "É importante para mim como eu me sinto frente a pessoas ou situações", "inv": false, "ans": ["C", "CF"]}, {"id": 132, "label": "Q103", "sec": "", "text": "Raramente presto muita atenção ao que estou sentindo no momento", "inv": true, "ans": ["D", "DF"]}, {"id": 133, "label": "Q133", "sec": "", "text": "Experimento uma grande variedade de emoções e sentimentos", "inv": false, "ans": ["C", "CF"]}, {"id": 134, "label": "Q163", "sec": "", "text": "Raramente me dou conta dos humores ou sentimentos que diferentes ambientes causam", "inv": true, "ans": ["D", "DF"]}, {"id": 135, "label": "Q193", "sec": "", "text": "Acho fácil ser empático (a), ou seja, sentir o que os outros sentem", "inv": false, "ans": ["C", "CF"]}, {"id": 136, "label": "Q223", "sec": "", "text": "Coisas diferentes, como certos cheiros ou nomes de locais distantes, podem evocar em mim fortes emoções", "inv": false, "ans": ["C", "CF"]}, {"id": 137, "label": "Q28", "sec": "", "text": "Acredito que deixar estudantes ouvirem pessoas com ideias controversas só vai confundi-los e desorientá-los", "inv": true, "ans": ["D", "DF"]}, {"id": 138, "label": "Q58", "sec": "", "text": "Acredito que as leis e as políticas sociais deveriam mudar para que possam refletir as necessidades atuais", "inv": false, "ans": ["C", "CF"]}, {"id": 139, "label": "Q88", "sec": "", "text": "Acredito que devemos confiar nas nossas autoridades religiosas para decisões sobre assuntos morais", "inv": true, "ans": ["D", "DF"]}, {"id": 140, "label": "Q118", "sec": "", "text": "Considero que definir o que é certo e errado depende da cultura em que as pessoas vivem", "inv": false, "ans": ["C", "CF"]}, {"id": 141, "label": "Q148", "sec": "", "text": "Acredito que é mais importante ser fiel aos meus ideais e princípios do que ter uma mente aberta", "inv": true, "ans": ["D", "DF"]}, {"id": 142, "label": "Q178", "sec": "", "text": "Considero-me um indivíduo aberto e tolerante quanto ao estilo de vida das outras pessoas", "inv": false, "ans": ["C", "CF"]}, {"id": 143, "label": "Q208", "sec": "", "text": "Acho que se as pessoas com 25 anos de idade não sabem no que acreditam, alguma coisa está errada com elas", "inv": true, "ans": ["D", "DF"]}, {"id": 144, "label": "Q238", "sec": "", "text": "Penso que a nova moralidade, que consiste em tudo permitir, não é moralidade nenhuma", "inv": true, "ans": ["D", "DF"]}, {"id": 145, "label": "Q14", "sec": "", "text": "Algumas pessoas pensam que sou invejoso (a) e egoísta", "inv": true, "ans": ["DF"]}, {"id": 146, "label": "Q44", "sec": "", "text": "Tento ser educado (a) com todas as pessoas que encontro", "inv": false, "ans": ["CF"]}, {"id": 147, "label": "Q74", "sec": "", "text": "Algumas pessoas consideram-me frio (a) e calculista", "inv": true, "ans": ["DF"]}, {"id": 148, "label": "Q104", "sec": "", "text": "Geralmente, procuro ser atencioso (a) e delicado (a)", "inv": false, "ans": ["CF"]}, {"id": 149, "label": "Q134", "sec": "", "text": "Não sou conhecido (a) como alguém generoso (a)", "inv": true, "ans": ["DF"]}, {"id": 150, "label": "Q164", "sec": "", "text": "A maioria das pessoas que me conhece gosta de mim", "inv": false, "ans": ["CF"]}, {"id": 151, "label": "Q194", "sec": "", "text": "Considero-me uma pessoa caridosa", "inv": false, "ans": ["CF"]}, {"id": 152, "label": "Q224", "sec": "", "text": "Quando posso, deixo o que estou fazendo para ajudar os outros", "inv": false, "ans": ["CF"]}, {"id": 153, "label": "Q19", "sec": "", "text": "Prefiro colaborar com as outras pessoas a competir com elas", "inv": false, "ans": ["C", "CF"]}, {"id": 154, "label": "Q49", "sec": "", "text": "Sei ser sarcástico (a) e irônico (a) quando necessário", "inv": true, "ans": ["D", "DF"]}, {"id": 155, "label": "Q79", "sec": "", "text": "Apesar de ter direito, tenho receio de mostrar a minha indignação e raiva, pois posso magoar as pessoas", "inv": false, "ans": ["C", "CF"]}, {"id": 156, "label": "Q109", "sec": "", "text": "Quando não gosto de alguém, faço questão de demonstrar", "inv": true, "ans": ["D", "DF"]}, {"id": 157, "label": "Q139", "sec": "", "text": "Quando sou insultado (a), tento a perdoar e esquecer", "inv": false, "ans": ["C", "CF"]}, {"id": 158, "label": "Q169", "sec": "", "text": "Se alguém começa uma briga, estou sempre pronto (a) para revidar", "inv": true, "ans": ["D", "DF"]}, {"id": 159, "label": "Q199", "sec": "", "text": "Sou cabeçudo (a) e teimoso (a)", "inv": true, "ans": ["D", "DF"]}, {"id": 160, "label": "Q229", "sec": "", "text": "Frequentemente me envolvo em discussões com a minha família e colegas de trabalho", "inv": true, "ans": ["D", "DF"]}, {"id": 161, "label": "Q4", "sec": "", "text": "Tendo a ser descrente frente às intenções dos outros", "inv": true, "ans": ["D"]}, {"id": 162, "label": "Q34", "sec": "", "text": "Acredito que a maioria das pessoas é, no fundo, bem intencionada", "inv": false, "ans": ["C"]}, {"id": 163, "label": "Q64", "sec": "", "text": "Acredito que, se você deixar, as pessoas vão te passar para trás (enganar)", "inv": true, "ans": ["D"]}, {"id": 164, "label": "Q94", "sec": "", "text": "Penso que a maioria das pessoas com quem lido é honesta e digna de confiança", "inv": false, "ans": ["C"]}, {"id": 165, "label": "Q124", "sec": "", "text": "Fico desconfiado (a) quando alguém faz alguma coisa boa para mim", "inv": true, "ans": ["D"]}, {"id": 166, "label": "Q154", "sec": "", "text": "Minha primeira reação é confiar nas pessoas", "inv": false, "ans": ["C"]}, {"id": 167, "label": "Q184", "sec": "", "text": "Tendo a pensar o melhor acerca das pessoas", "inv": false, "ans": ["C"]}, {"id": 168, "label": "Q214", "sec": "", "text": "Tenho bastante fé na natureza humana", "inv": false, "ans": ["C"]}, {"id": 169, "label": "Q9", "sec": "", "text": "Não sou dissimulado (a) nem espertalhão (ona)", "inv": false, "ans": ["C", "CF"]}, {"id": 170, "label": "Q39", "sec": "", "text": "Se for necessário, estou disposto (a) a manipular as pessoas para conseguir aquilo que quero", "inv": true, "ans": ["D", "DF"]}, {"id": 171, "label": "Q69", "sec": "", "text": "Mesmo que quisesse, não conseguiria enganar ninguém", "inv": false, "ans": ["C", "CF"]}, {"id": 172, "label": "Q99", "sec": "", "text": "Penso que ser totalmente honesto (a) não é uma boa maneira de fazer negócios", "inv": true, "ans": ["D", "DF"]}, {"id": 173, "label": "Q129", "sec": "", "text": "Ficaria aborrecido (a) se alguém me considerasse uma pessoa hipócrita", "inv": false, "ans": ["C", "CF"]}, {"id": 174, "label": "Q159", "sec": "", "text": "Por vezes, levo as pessoas a fazerem o que eu quero", "inv": true, "ans": ["D", "DF"]}, {"id": 175, "label": "Q189", "sec": "", "text": "Às vezes, intimido ou bajulo as pessoas para que elas façam o que eu quero", "inv": true, "ans": ["D", "DF"]}, {"id": 176, "label": "Q219", "sec": "", "text": "Orgulho-me do meu jeito de lidar com as pessoas", "inv": true, "ans": ["D", "DF"]}, {"id": 177, "label": "Q24", "sec": "", "text": "Não me incomodo de me vangloriar de meus talentos e sucessos", "inv": true, "ans": ["D", "DF"]}, {"id": 178, "label": "Q54", "sec": "", "text": "Quando eu estou conversando com as pessoas, prefiro não falar de mim mesmo (a) e das minhas realizações", "inv": false, "ans": ["C", "CF"]}, {"id": 179, "label": "Q84", "sec": "", "text": "Sou melhor que a maioria das pessoas e tenho consciência disso", "inv": true, "ans": ["D", "DF"]}, {"id": 180, "label": "Q114", "sec": "", "text": "Tento ser humilde", "inv": false, "ans": ["C", "CF"]}, {"id": 181, "label": "Q144", "sec": "", "text": "Eu tenho uma opinião muito boa sobre mim", "inv": true, "ans": ["D", "DF"]}, {"id": 182, "label": "Q174", "sec": "", "text": "Sinto que não sou melhor que os outros, seja qual for a condição deles", "inv": false, "ans": ["C", "CF"]}, {"id": 183, "label": "Q204", "sec": "", "text": "Prefiro muito mais elogiar os outros a ser elogiado (a)", "inv": false, "ans": ["C", "CF"]}, {"id": 184, "label": "Q234", "sec": "", "text": "Considero que sou melhor que a maioria das pessoas", "inv": true, "ans": ["D", "DF"]}, {"id": 185, "label": "Q29", "sec": "", "text": "Os governantes precisam estar muito mais atentos para o lado humano dos seus projetos políticos", "inv": false, "ans": ["C", "CF"]}, {"id": 186, "label": "Q59", "sec": "", "text": "Sou inflexível e teimoso (a) nas minhas atitudes", "inv": true, "ans": ["D", "DF"]}, {"id": 187, "label": "Q89", "sec": "", "text": "Nunca fazemos o suficiente pelos pobres e pelos velhos", "inv": false, "ans": ["C", "CF"]}, {"id": 188, "label": "Q119", "sec": "", "text": "Não gosto de mendigos", "inv": true, "ans": ["D", "DF"]}, {"id": 189, "label": "Q149", "sec": "", "text": "As necessidades humanas são mais importantes que os interesses econômicos", "inv": false, "ans": ["C", "CF"]}, {"id": 190, "label": "Q179", "sec": "", "text": "Penso que todos os seres humanos são dignos de respeito", "inv": false, "ans": ["C", "CF"]}, {"id": 191, "label": "Q209", "sec": "", "text": "Tenho pena de pessoas com menos sorte do que eu", "inv": false, "ans": ["C", "CF"]}, {"id": 192, "label": "Q239", "sec": "", "text": "Prefiro ser conhecido (a) como uma pessoa \"compreensiva\" (inclinada a perdoar) do que como uma pessoa \"justa\" (inclinada ao rigor)", "inv": false, "ans": ["C", "CF"]}, {"id": 193, "label": "Q25", "sec": "", "text": "Eu sou bom (boa) em organizar meu tempo de maneira a fazer as coisas dentro do prazo", "inv": false, "ans": ["C", "CF"]}, {"id": 194, "label": "Q55", "sec": "", "text": "Perco muito tempo antes de me concentrar no trabalho", "inv": true, "ans": ["D", "DF"]}, {"id": 195, "label": "Q85", "sec": "", "text": "Eu sou uma pessoa produtiva que sempre consegue fazer as coisas", "inv": false, "ans": ["C", "CF"]}, {"id": 196, "label": "Q115", "sec": "", "text": "Tenho dificuldade em começar a fazer o que eu devo fazer", "inv": true, "ans": ["D", "DF"]}, {"id": 197, "label": "Q145", "sec": "", "text": "Quando começo um projeto, quase sempre o termino", "inv": false, "ans": ["C", "CF"]}, {"id": 198, "label": "Q175", "sec": "", "text": "Quando um projeto se torna muito difícil, minha tendência é começar um novo", "inv": true, "ans": ["D", "DF"]}, {"id": 199, "label": "Q205", "sec": "", "text": "Há tantas pequenas coisas que precisam ser feitas que, às vezes, eu simplesmente ignoro todas elas", "inv": true, "ans": ["D", "DF"]}, {"id": 200, "label": "Q235", "sec": "", "text": "Tenho muita autodisciplina", "inv": false, "ans": ["C", "CF"]}, {"id": 201, "label": "Q5", "sec": "", "text": "Sou conhecido (a) pela minha prudência e bom senso", "inv": false, "ans": ["C", "CF"]}, {"id": 202, "label": "Q35", "sec": "", "text": "Não levo muito a sério os deveres cívicos, como votar", "inv": true, "ans": ["D", "DF"]}, {"id": 203, "label": "Q65", "sec": "", "text": "Mantenho-me informado (a) e, geralmente, tomo decisões inteligentes", "inv": false, "ans": ["C", "CF"]}, {"id": 204, "label": "Q95", "sec": "", "text": "Frequentemente entro em situações sem estar totalmente preparado (a) para elas", "inv": true, "ans": ["D", "DF"]}, {"id": 205, "label": "Q125", "sec": "", "text": "Tenho orgulho do meu bom senso", "inv": false, "ans": ["C", "CF"]}, {"id": 206, "label": "Q155", "sec": "", "text": "Eu acho que não tive sucesso completo em coisa nenhuma", "inv": true, "ans": ["D", "DF"]}, {"id": 207, "label": "Q185", "sec": "", "text": "Sou uma pessoa muito competente", "inv": false, "ans": ["C", "CF"]}, {"id": 208, "label": "Q215", "sec": "", "text": "Sou eficiente e eficaz no meu trabalho", "inv": false, "ans": ["C", "CF"]}, {"id": 209, "label": "Q20", "sec": "", "text": "Sou despreocupado (a) e pouco determinado (a)", "inv": true, "ans": ["D", "DF"]}, {"id": 210, "label": "Q50", "sec": "", "text": "Tenho objetivos claros e busco atingi-los de forma organizada", "inv": false, "ans": ["C", "CF"]}, {"id": 211, "label": "Q80", "sec": "", "text": "Quando inicio um programa de modificação pessoal (regime, esporte), deixo de cumpri-lo após alguns dias", "inv": true, "ans": ["D", "DF"]}, {"id": 212, "label": "Q110", "sec": "", "text": "Trabalho muito para conseguir o que quero", "inv": false, "ans": ["C", "CF"]}, {"id": 213, "label": "Q140", "sec": "", "text": "Não sou ambicioso (a)", "inv": true, "ans": ["D", "DF"]}, {"id": 214, "label": "Q170", "sec": "", "text": "Esforço-me para conseguir tudo que puder", "inv": false, "ans": ["C", "CF"]}, {"id": 215, "label": "Q200", "sec": "", "text": "Esforço-me por ser excelente em tudo que faço", "inv": false, "ans": ["C", "CF"]}, {"id": 216, "label": "Q230", "sec": "", "text": "Sou um pouco viciado (a) em trabalho", "inv": false, "ans": ["C", "CF"]}, {"id": 217, "label": "Q10", "sec": "", "text": "Prefiro deixar as opções em aberto que planejar tudo com antecedência", "inv": true, "ans": ["D", "DF"]}, {"id": 218, "label": "Q40", "sec": "", "text": "Mantenho as minhas coisas limpas e em ordem", "inv": false, "ans": ["C", "CF"]}, {"id": 219, "label": "Q70", "sec": "", "text": "Não sou uma pessoa muito metódica (ordeira)", "inv": true, "ans": ["D", "DF"]}, {"id": 220, "label": "Q100", "sec": "", "text": "Gosto de ter as coisas no seu lugar, pois assim sei onde posso encontrá-las", "inv": false, "ans": ["C", "CF"]}, {"id": 221, "label": "Q130", "sec": "", "text": "Parece que nunca consigo ser organizado (a)", "inv": true, "ans": ["D", "DF"]}, {"id": 222, "label": "Q160", "sec": "", "text": "Sou uma pessoa exigente e meticulosa", "inv": false, "ans": ["C", "CF"]}, {"id": 223, "label": "Q190", "sec": "", "text": "Não tenho obsessão por limpeza", "inv": true, "ans": ["D", "DF"]}, {"id": 224, "label": "Q220", "sec": "", "text": "Gasto muito tempo à procura de coisas que coloquei fora do lugar", "inv": true, "ans": ["D", "DF"]}, {"id": 225, "label": "Q30", "sec": "", "text": "Ao longo dos anos cometi muitos erros", "inv": true, "ans": ["D", "DF"]}, {"id": 226, "label": "Q60", "sec": "", "text": "Penso muito antes de tomar uma decisão", "inv": false, "ans": ["C", "CF"]}, {"id": 227, "label": "Q90", "sec": "", "text": "Às vezes, ajo primeiro e penso depois", "inv": true, "ans": ["D", "DF"]}, {"id": 228, "label": "Q120", "sec": "", "text": "Sempre penso nas consequências antes de agir", "inv": false, "ans": ["C", "CF"]}, {"id": 229, "label": "Q150", "sec": "", "text": "Costumo agir sem pensar", "inv": true, "ans": ["D", "DF"]}, {"id": 230, "label": "Q180", "sec": "", "text": "Raramente tomo decisões precipitadas", "inv": false, "ans": ["C", "CF"]}, {"id": 231, "label": "Q210", "sec": "", "text": "Planejo as minhas viagens com antecedência e com cuidado", "inv": false, "ans": ["C", "CF"]}, {"id": 232, "label": "Q240", "sec": "", "text": "Penso duas vezes antes de responder a uma pergunta", "inv": false, "ans": ["C", "CF"]}, {"id": 233, "label": "Q15", "sec": "", "text": "Tento cumprir todas as minhas obrigações com responsabilidade", "inv": false, "ans": ["CF"]}, {"id": 234, "label": "Q45", "sec": "", "text": "Às vezes, não sou tão confiável como deveria ser", "inv": true, "ans": ["DF"]}, {"id": 235, "label": "Q75", "sec": "", "text": "Pago minhas dívidas em dia", "inv": false, "ans": ["CF"]}, {"id": 236, "label": "Q105", "sec": "", "text": "Em alguns jogos, acho divertido conseguir trapacear os outros sem ser percebido", "inv": true, "ans": ["DF"]}, {"id": 237, "label": "Q135", "sec": "", "text": "Quando assumo um compromisso as pessoas confiam que vou cumprir", "inv": false, "ans": ["CF"]}, {"id": 238, "label": "Q165", "sec": "", "text": "Sigo, rigorosamente, meus princípios éticos", "inv": false, "ans": ["CF"]}, {"id": 239, "label": "Q195", "sec": "", "text": "Tento fazer as tarefas com todo o cuidado, para não ter necessidade fazê-las novamente", "inv": false, "ans": ["CF"]}, {"id": 240, "label": "Q225", "sec": "", "text": "Só faltaria ao trabalho se estivesse realmente doente", "inv": false, "ans": ["CF"]}];
+const OPTS = ["DF", "D", "N", "C", "CF"];
+const byId = {}; Q.forEach(q => byId[q.id] = q);
+const KEY = 'treino-neo-pi-v1';
+let weak = {}, S = null;
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ weak, S })); } catch (e) {} }
+function load() {
+  try {
+    const r = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!r) return;
+    if (r.weak && typeof r.weak === 'object') weak = r.weak;
+    if (r.S && Array.isArray(r.S.queue) && r.S.queue.every(id => byId[id])) S = r.S;
+  } catch (e) {}
+}
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function fmt(ans) { return ans.join(' e '); }
+function h(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function newSession(mode) {
+  const ids = mode === 'errors' ? Q.filter(q => weak[q.id]).map(q => q.id) : Q.map(q => q.id);
+  S = { mode, total: ids.length, queue: shuffle(ids), tried: {}, firstOk: 0, wrongs: [], misses: 0, done: 0, pick: null, last: null };
+  save(); render();
+}
+
+function answer(k) {
+  if (!S || S.pick !== null || !S.queue.length) return;
+  const q = byId[S.queue[0]];
+  const ok = q.ans.includes(k);
+  S.pick = k; S.last = ok;
+  if (!S.tried[q.id]) {
+    S.tried[q.id] = 1;
+    if (ok) { S.firstOk++; delete weak[q.id]; } else { S.wrongs.push({ id: q.id, k }); }
+  }
+  if (!ok) { weak[q.id] = 1; S.misses++; }
+  save(); render();
+}
+
+function next() {
+  if (!S || S.pick === null) return;
+  const id = S.queue.shift();
+  if (S.last) S.done++; else S.queue.splice(Math.min(4, S.queue.length), 0, id);
+  S.pick = null; S.last = null;
+  save(); render();
+}
+
+function render() {
+  const stage = document.getElementById('stage');
+  stage.replaceChildren();
+  const weakN = Object.keys(weak).length;
+  document.getElementById('weak-n').textContent = '(' + weakN + ')';
+  document.getElementById('btn-errors').disabled = weakN === 0;
+  document.getElementById('s-done').textContent = S.done + '/' + S.total;
+  document.getElementById('s-first').textContent = S.firstOk;
+  document.getElementById('s-miss').textContent = S.misses;
+  const pct = S.total ? Math.round(S.done / S.total * 100) : 0;
+  document.getElementById('bar').style.width = pct + '%';
+  document.querySelector('.bar').setAttribute('aria-valuenow', pct);
+
+  if (!S.queue.length) { stage.appendChild(renderDone()); return; }
+
+  const q = byId[S.queue[0]];
+  const answered = S.pick !== null;
+  const card = h('article', 'card');
+  const meta = h('div', 'meta');
+  meta.append(h('span', 'qid', q.label));
+  if (q.sec) meta.append(h('span', null, q.sec));
+  if (q.inv) meta.append(h('span', 'inv', 'Invertida'));
+  if (S.tried[q.id] && !answered) meta.append(h('span', 'again', 'Repetição'));
+  card.append(meta, h('p', 'stmt', q.text));
+
+  const ends = h('div', 'ends');
+  ends.append(h('span', null, 'DF discordo fortemente · D discordo · N neutro · C concordo · CF concordo fortemente'));
+  card.append(ends);
+
+  const scale = h('div', 'scale');
+  scale.setAttribute('role', 'group');
+  scale.setAttribute('aria-label', 'Escolha uma opção');
+  for (const k of OPTS) {
+    const b = h('button', 'opt');
+    b.type = 'button';
+    const n = h('span', 'n', String(k));
+    const tag = h('span', 'tag', '');
+    const isExp = q.ans.includes(k);
+    if (answered) {
+      b.disabled = true;
+      if (k === S.pick && isExp) { b.classList.add('hit'); tag.textContent = 'você ✓'; }
+      else if (k === S.pick) { b.classList.add('bad'); tag.textContent = 'você'; }
+      else if (isExp) { b.classList.add('exp'); tag.textContent = 'certa'; }
+      else b.classList.add('dim');
+    } else {
+      b.addEventListener('click', () => answer(k));
+    }
+    b.append(n, tag);
+    scale.append(b);
+  }
+  card.append(scale);
+
+  if (answered) {
+    const fb = h('div', 'fb ' + (S.last ? 'ok' : 'no'));
+    fb.append(h('strong', null, S.last ? 'Correto' : 'Errado'));
+    const msg = S.last
+      ? 'Você marcou ' + S.pick + '. A resposta comum é ' + fmt(q.ans) + '.'
+      : 'Você marcou ' + S.pick + '. A resposta comum é ' + fmt(q.ans) + '. Essa questão volta daqui a poucas.';
+    fb.append(h('p', null, msg));
+    const go = h('button', 'go', S.queue.length === 1 && S.last ? 'Ver resultado' : 'Próxima');
+    go.type = 'button';
+    go.addEventListener('click', next);
+    fb.append(go);
+    card.append(fb);
+  }
+  stage.appendChild(card);
+}
+
+function renderDone() {
+  const card = h('article', 'card done');
+  card.append(h('h2', null, 'Rodada concluída'));
+  card.append(h('p', null, 'Você acertou de primeira ' + S.firstOk + ' de ' + S.total + ' questões. As ' + S.wrongs.length + ' que errou agora estão todas dominadas.'));
+  if (S.wrongs.length) {
+    card.append(h('p', null, 'Questões que você errou na primeira tentativa:'));
+    const ul = h('ul', 'missed');
+    S.wrongs.forEach(w => {
+      const q = byId[w.id];
+      const li = h('li');
+      li.append(h('span', null, q.label + ' – ' + q.text), h('span', 'sub', 'Você marcou ' + w.k + ' · Comum: ' + fmt(q.ans)));
+      ul.append(li);
+    });
+    card.append(ul);
+  }
+  const row = h('div', 'row');
+  const a = h('button', 'go', 'Treinar tudo de novo'); a.type = 'button'; a.addEventListener('click', () => newSession('all'));
+  row.append(a);
+  if (Object.keys(weak).length) {
+    const b = h('button', 'chip', 'Só as que erro (' + Object.keys(weak).length + ')'); b.type = 'button'; b.addEventListener('click', () => newSession('errors'));
+    row.append(b);
+  }
+  card.append(row);
+  return card;
+}
+
+document.getElementById('btn-reset').addEventListener('click', () => { weak = {}; newSession('all'); });
+document.getElementById('btn-errors').addEventListener('click', () => newSession('errors'));
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest && e.target.closest('.chip')) return;
+  if (/^[1-5]$/.test(e.key)) { e.preventDefault(); answer(OPTS[+e.key - 1]); }
+  else if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); next(); }
+});
+
+load();
+if (S) render(); else newSession('all');
+</script>
+
+</body></html>
